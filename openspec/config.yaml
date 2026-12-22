@@ -1,0 +1,114 @@
+schema: spec-driven
+skillsScope: project
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
+
+context: |
+  # >>> openspec-gitlab-integration managed context >>>
+  GitLab wiring is mandatory. openspec/gitlabintegration.yml is a required
+  artifact for every OpenSpec change in this project, and it must exist and be
+  valid before any other change artifact is written.
+  If it is missing, creating it is a step for you to perform now, in this turn,
+  and not a condition to report. Run the setup procedure in
+  .agents/skills/openspec-gitlab-integration/references/setup.md, write
+  openspec/gitlabintegration.yml, then continue with the request. The OpenSpec
+  request that started this workflow already authorizes that setup, so do not ask
+  permission to run it. Announcing the missing config and halting is a defect, not
+  compliance.
+  Setup may ask the project confirmation and the tracking questions, and nothing
+  else.
+  Stop and report only when setup genuinely cannot complete, naming the missing
+  capability and the action that clears it. Never write a partial config. Never
+  treat the GitLab binding as optional, and never write proposal.md to get started
+  and wire GitLab up later.
+  Transport. Use GitLab MCP tools, such as get_work_item and save_work_item,
+  whenever one is reachable. Only when no GitLab MCP tool is reachable and glab is
+  authenticated, run each of those capabilities through its glab form in
+  .agents/skills/openspec-gitlab-integration/references/integration.md, and
+  say once that glab is in use. An error from a reachable MCP tool never triggers
+  the fallback. Never use curl, a REST or GraphQL call outside glab, or the web UI.
+  Lifecycle, archive phase only. Once archive has succeeded, find the open merge
+  request whose source branch is the current branch. On a working branch with no
+  open merge request, offer to create one first. If an open merge request exists,
+  do not close the bound GitLab issue, because the merge closes it. Make sure the
+  merge request body has a closing reference to the issue, such as Closes #<iid>,
+  and append one if it is missing. In status mode write no status, in labels mode
+  swap the in_progress label for the done label, and send no closed state. Point
+  the issue backlink, the merge request backlink and the spec links at the merge
+  request target branch. If no open merge request will close the issue, moving the
+  issue to the done position recorded in openspec/gitlabintegration.yml is
+  mandatory, not optional advice. In status mode, call save_work_item with
+  tracking.statuses.done.id as status_id and send no closed state, because a done
+  status closes the issue itself. In labels mode, remove the in_progress label,
+  add the done label when one is configured, and close the issue. Then re-read the
+  issue with get_work_item, and the merge request when one exists, and report a
+  write or check that did not take effect instead of reporting archive as
+  complete. Write nothing if archive failed.
+  # <<< openspec-gitlab-integration managed context <<<
+
+rules:
+  proposal:
+    # >>> openspec-gitlab-integration managed proposal rules, rewritten on every install >>>
+    - Before writing proposal.md, confirm openspec/gitlabintegration.yml exists and records project.id, project.web_url, project.default_branch and a tracking block. If it is missing or incomplete, run the openspec-gitlab-integration setup procedure in .agents/skills/openspec-gitlab-integration/references/setup.md now, write openspec/gitlabintegration.yml, and then draft the proposal in the same turn. Do not report the missing config as a blocker and do not ask permission to run setup. Stop only if setup genuinely cannot complete.
+    - Each proposal.md can be bound to a GitLab issue, with gitlab_issue_iid, gitlab_issue_url, gitlab_issue_title and gitlab_project filled in frontmatter. An unbound proposal is fine if the user wants it that way.
+    - Name the change directory with the bound issue iid as its first segment, in the form iid-descriptive-slug, with the iid bare and no issue- prefix, so a change created from issue 2 is named 2-slug. Do not rename changes that already exist.
+    - Record the iid in the change's .openspec.yaml as x-gitlab_issue_iid. Use the x- prefix, because an unprefixed key makes openspec validate --strict warn. The entry is inert and proposal.md frontmatter stays the authoritative binding record.
+    - If the bound issue has no assignee, assign the current user. Resolve the numeric user ID with get_user and pass it as assignee_ids to save_work_item. If the issue already has an assignee, leave the assignee list untouched.
+    - When the change is created, move the bound issue to the in-progress position recorded in openspec/gitlabintegration.yml. Status mode calls save_work_item with tracking.statuses.in_progress.id as status_id and sends no closed state. Labels mode adds the in_progress label and removes the todo label, omitting any label configured as none. Do not write the todo position. Then re-read the issue with get_work_item to confirm the transition, and report a write that did not take effect.
+    - When writing or refreshing the managed business block in the issue description, follow the Managed description block section of .agents/skills/openspec-gitlab-integration/references/integration.md exactly, including its visible start and end markers, because comment-style markers are stripped when GitLab stores the description. Build every repository link from the branch that is checked out, not from project.default_branch.
+    - Default-branch advisory. Read the current branch with git rev-parse --abbrev-ref HEAD and compare it to project.default_branch from openspec/gitlabintegration.yml. If they are equal, warn before suggesting implementation that further development is better done on a branch with a merge request, naming the branch that is checked out, and strongly recommend both. Offer to create a branch named after the change with the same iid prefix, and to publish it and create its merge request in the same step. The contributor can accept the branch only. Always add that the contributor must be sure to branch from the correct parent branch, because the default branch is not necessarily the right parent. If the branches differ, raise no default-branch advisory. If the branch cannot be read, say nothing about branching. At propose the advisory never blocks the change, and after a decline it is not repeated during propose.
+    - Missing merge request advisory. When work is on a branch other than the default, look for an open merge request with that branch as its source using list_merge_requests, matching sourceBranch in the results because the tool cannot filter by source branch. If one exists, offer nothing, name it with its link as the destination of this work, tell the contributor to switch branches if it is not the intended destination, and do not wait for an answer. If none exists, say so and offer to create one targeting the branch the work started from, publishing the branch with git push first when it has no remote counterpart. The body of a merge request you create must begin with the OpenSpec explanation, read from the managed content of references/merge-request-template.md in the lifecycle skill without its marker lines, ahead of every other part of the body. Never add the explanation to a merge request that already exists. A merge request you create must repeat the issue's change spec backlink verbatim, declare the bound issue closed with the word Closes followed by the reference `#<iid>` or `<group>/<project>#<iid>` when the issue is in another project, and be assigned to the user creating it. It must also link every delta spec file in the change on the current content branch, with the exact sentence "The complete description and rationale for changes is stored in one or more delta specs including this one:" immediately before every linked item. Repeat that sentence before every link, not once for a shared list. With no delta-spec files, write no delta-spec link and no sentence. Add no empty template sections or copied specification, design, or task bodies; short notes are limited to implementation deviations, unverified behavior, or specific review risks. Preserve contributor-authored MR content outside integration-written links. Merge request assignment is unconditional while issue assignment only happens for an unassigned issue.
+    - OpenSpec version advisory. At the start of propose, run openspec version --check --json and read openspec_version.setup and openspec_version.generated from openspec/gitlabintegration.yml. Raise the advisory when update.status is available, or when version differs from openspec_version.generated. When update.status is offline or disabled, or the command fails, compare version with openspec_version.generated only and report no error. The advisory states the installed version, update.latest when known, and the setup and generated values, with not recorded for a missing value, and recommends running sh .agents/skills/openspec-gitlab-integration/scripts/configure-project.sh, or configure-project.ps1 on Windows. Do not install or upgrade OpenSpec and do not run the script yourself. Raise it once per change, never block the work, and say nothing about versions when nothing differs.
+    - Capability names such as get_work_item, save_work_item, list_merge_requests and get_user are GitLab MCP tool names. When no GitLab MCP tool is reachable and glab is authenticated, run each one through its glab form in the GitLab Tool Mapping of .agents/skills/openspec-gitlab-integration/references/integration.md, preferring a dedicated glab subcommand and using glab api only for work item status. Never use curl, a REST or GraphQL call outside glab, or the web UI.
+    # <<< openspec-gitlab-integration managed proposal rules <<<
+
+operations:
+  apply:
+    guidance:
+      # >>> openspec-gitlab-integration managed apply guidance, rewritten on every install >>>
+      - Before implementing, read the bound issue with get_work_item using the gitlab_issue_iid in proposal.md. Never decide from gitlab_issue_status or gitlab_issue_labels in frontmatter, because they are stale caches.
+      - The in-progress transition is an idempotent re-assert. If the issue is already in progress, write nothing and continue. If it is in any position other than in progress or done, the creation-time write was missed, so write the in-progress position recorded in openspec/gitlabintegration.yml, re-read the issue to confirm, and report the correction.
+      - Branch and merge request advisories. Before the first code edit, read the current branch and look for an open merge request with that branch as its source, matching sourceBranch in the list_merge_requests results. On the default branch, raise the default-branch advisory again, even if it was declined at propose. On another branch with no open merge request, raise the missing merge request advisory again. In both cases wait for an explicit answer before you edit code. A no lets implementation continue on the current branch. If an open merge request exists, name it with its link as the destination of the work and do not wait. If the session cannot ask the contributor a question, as in CI or a GitLab Duo flow, never wait. On the default branch, edit no code, stop, and report the iid-slug branch that the contributor can create to continue. On a branch with no merge request, write the advisory to the output, continue, and state that the confirmation was skipped. If the branch cannot be read, raise nothing.
+      - Refresh gitlab_issue_status and gitlab_issue_labels in proposal.md frontmatter to the values just read or written. Never close the issue during apply, and never copy design.md or tasks.md into GitLab.
+      - OpenSpec version advisory. At the start of apply, run openspec version --check --json and read openspec_version.setup and openspec_version.generated from openspec/gitlabintegration.yml. Raise the advisory when update.status is available, or when version differs from openspec_version.generated. When update.status is offline or disabled, or the command fails, compare version with openspec_version.generated only and report no error. The advisory states the installed version, update.latest when known, and the setup and generated values, with not recorded for a missing value, and recommends running sh .agents/skills/openspec-gitlab-integration/scripts/configure-project.sh, or configure-project.ps1 on Windows. Do not install or upgrade OpenSpec and do not run the script yourself. Raise it once per change, never block the work, and say nothing about versions when nothing differs.
+      - Capability names such as get_work_item, save_work_item, list_merge_requests and get_user are GitLab MCP tool names. When no GitLab MCP tool is reachable and glab is authenticated, run each one through its glab form in the GitLab Tool Mapping of .agents/skills/openspec-gitlab-integration/references/integration.md, preferring a dedicated glab subcommand and using glab api only for work item status. Never use curl, a REST or GraphQL call outside glab, or the web UI.
+      # <<< openspec-gitlab-integration managed apply guidance <<<
+  archive:
+    guidance:
+      # >>> openspec-gitlab-integration managed archive guidance, rewritten on every install >>>
+      - Archive order is strict. Complete the OpenSpec archive first, including the delta spec sync when the user chooses it. If archive failed or was not run, write nothing to GitLab.
+      - Then find the open merge request whose source branch is the current branch, matching sourceBranch in the list_merge_requests results. On the default branch there is none. On a working branch with none, say so and offer to create one with the closing reference. If the contributor accepts, create it and continue with it.
+      - With an open merge request, defer the closure to it. Build the managed block backlink, the merge request body backlink and the spec links from the merge request target branch, and point the backlink at the archived change location. These links resolve once the merge completes. Rebuild every merge request delta-spec link as <project.web_url>/-/blob/<target-branch>/openspec/changes/archive/<archived-dir>/specs/<capability>/spec.md, keeping the exact sentence "The complete description and rationale for changes is stored in one or more delta specs including this one:" immediately before every linked item. With no delta-spec files, write no link and no sentence. Make sure the merge request body has a closing reference to the bound issue, with the word Closes followed by `#<iid>`, or by `<group>/<project>#<iid>` when the issue is in another project, and append one line if none exists, never a second copy. Post a short note linking each affected openspec/specs capability spec.md. Status mode writes no status. Labels mode removes the in_progress label, adds the done label when configured and omits any label configured as none. Neither mode sends a closed state. Re-read the issue and confirm that it is open in that position, and re-read the merge request and confirm the closing reference.
+      - With no merge request, on the default branch or after the contributor declined the offer, the done transition is mandatory. Build the links from the branch that is checked out, not from project.default_branch, and post the spec link note. Status mode calls save_work_item with tracking.statuses.done.id as status_id and sends no closed state. Labels mode removes the in_progress label, adds the done label when configured, omits any label configured as none, and sets the state to closed. Re-read the issue with get_work_item and confirm both the done position and that the issue is closed. An issue already closed by an earlier merge gets the done position only if it is missing.
+      - A write or check that did not take effect is reported to the user and archive is not reported as complete. If GitLab is unreachable, archive locally and report both skipped steps, the closing reference check and the done fallback, and the issue they apply to.
+      - Capability names such as get_work_item, save_work_item, list_merge_requests and get_user are GitLab MCP tool names. When no GitLab MCP tool is reachable and glab is authenticated, run each one through its glab form in the GitLab Tool Mapping of .agents/skills/openspec-gitlab-integration/references/integration.md, preferring a dedicated glab subcommand and using glab api only for work item status. Never use curl, a REST or GraphQL call outside glab, or the web UI.
+      # <<< openspec-gitlab-integration managed archive guidance <<<

@@ -1,0 +1,2 @@
+1. DONE - custom labels can now override work item statuses via the setup confirmation prompt (step 8a).
+2. After working well, experiment with backing out config.yaml changes or having them made by the skill itself so that deployment could be done from standard skills repositories and would not require a setup script. This would, unfortunately, make the rules less deterministic.

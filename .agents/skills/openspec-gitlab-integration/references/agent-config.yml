@@ -1,0 +1,72 @@
+# GitLab Duo flow environment for this project.
+#
+# Uses the default GitLab Duo workflow image and installs the OpenSpec CLI
+# before each flow starts. This does the same work as the project Dockerfile.
+# OpenSpec requires a newer Node.js than the base image provides, so it gets a
+# private Node.js runtime under /opt/openspec/node. That runtime is not on PATH:
+# `node`, `npm` and `npx` stay the base image's own, and only the `openspec`
+# command uses the private runtime.
+#
+# The default image runs as root, so the script can write to /opt and
+# /usr/local/bin. setup_script runs outside the flow sandbox, so the network
+# policy does not block the downloads from nodejs.org and registry.npmjs.org.
+#
+# To change a version, edit NODE_VERSION or OPENSPEC_VERSION below.
+
+image: registry.gitlab.com/guided-explorations/ai/sdd/openspec-gitlab-integration:latest
+
+setup_script: |
+  set -eu
+
+  NODE_VERSION="v22.23.5"
+  OPENSPEC_VERSION="latest"
+
+  case "$(uname -m)" in
+    x86_64) arch=x64 ;;
+    aarch64) arch=arm64 ;;
+    *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+  esac
+
+  archive="node-${NODE_VERSION}-linux-${arch}.tar.gz"
+  cd /tmp
+
+  curl -fsSLO "https://nodejs.org/dist/${NODE_VERSION}/${archive}"
+  curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/SHASUMS256.txt" \
+    | grep "  ${archive}\$" \
+    | sha256sum -c -
+
+  mkdir -p /opt/openspec/node
+  tar -xzf "${archive}" \
+    -C /opt/openspec/node \
+    --strip-components=1
+  rm -f "${archive}"
+
+  /opt/openspec/node/bin/node /opt/openspec/node/bin/npm \
+    install -g \
+    --prefix /opt/openspec \
+    "@fission-ai/openspec@${OPENSPEC_VERSION}"
+
+  /opt/openspec/node/bin/node /opt/openspec/node/bin/npm \
+    cache clean --force
+
+  printf '%s\n' \
+    '#!/bin/sh' \
+    '# OpenSpec CLI on its private Node.js runtime.' \
+    'exec /opt/openspec/node/bin/node /opt/openspec/lib/node_modules/@fission-ai/openspec/bin/openspec.js "$@"' \
+    > /usr/local/bin/openspec
+
+  chmod 0755 /usr/local/bin/openspec
+
+  installed=$(openspec --version | head -n1 | tr -d '[:space:]')
+  echo "OpenSpec ${installed}"
+
+  if [ "${OPENSPEC_VERSION}" != "latest" ] && \
+     [ "${installed}" != "${OPENSPEC_VERSION}" ]; then
+    echo "OpenSpec ${installed} is installed, but ${OPENSPEC_VERSION} was requested" >&2
+    exit 1
+  fi
+
+network_policy:
+  allowed_domains:
+    - nodejs.org
+    - registry.npmjs.org

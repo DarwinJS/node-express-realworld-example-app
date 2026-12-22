@@ -1,0 +1,14 @@
+{
+  "skills": {
+    "openspec-gitlab-integration": {
+      "commit": "2169d4b6bd4e15d47d8820dc483e60f9a3cf1474",
+      "computedHash": "1aa6b4bdf24d5b53be44ea4cd8452a5712059e6b658b5a7ec16c488172dbf0ae",
+      "ref": "main",
+      "skillPath": ".agents/skills/openspec-gitlab-integration/SKILL.md",
+      "source": "https://gitlab.com/guided-explorations/ai/sdd/openspec-gitlab-integration.git",
+      "sourceType": "gitlab",
+      "sourceUrl": "https://gitlab.com/guided-explorations/ai/sdd/openspec-gitlab-integration.git"
+    }
+  },
+  "version": 2
+}
